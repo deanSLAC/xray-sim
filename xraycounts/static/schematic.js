@@ -105,11 +105,11 @@
     defs.appendChild(mk);
     svg.appendChild(defs);
 
-    // sample: surface line at alpha to the beam (top view: rotate -alpha)
+    // sample: surface line at alpha to the beam (top view: rotate -alpha), face toward detSide
     const aRad = (horiz ? state.incident_angle_deg : 90) * Math.PI / 180;
     const sx = 26 * Math.cos(aRad), sy = 26 * Math.sin(aRad);
-    svg.appendChild(el("line", { x1: S.x - sx, y1: S.y + sy, x2: S.x + sx,
-      y2: S.y - sy, stroke: "#4a4a4a", "stroke-width": 5,
+    svg.appendChild(el("line", { x1: S.x - sx, y1: S.y - detSide*sy, x2: S.x + sx,
+      y2: S.y + detSide*sy, stroke: "#4a4a4a", "stroke-width": 5,
       "stroke-linecap": "round" }));
     svg.appendChild(el("circle", { cx: S.x, cy: S.y, r: 3.5, fill: "var(--beam)" }));
     const sampleLbl = res

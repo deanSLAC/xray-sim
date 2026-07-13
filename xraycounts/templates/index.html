@@ -17,43 +17,42 @@
   <aside class="panel inputs">
     <h2>Beam</h2>
     <div class="grid2">
-      <label>flux on sample (ph/s)<input id="flux" type="text" value="1e12"></label>
-      <label>energy (keV)<input id="energy" type="number" value="10.0" step="0.1" min="1.5" max="100"></label>
+      <label>flux on sample (ph/s)<input id="flux" type="text" value="3e13"></label>
+      <label>energy (keV)<input id="energy" type="number" value="9.0" step="0.1" min="1.5" max="100"></label>
     </div>
     <div class="grid2">
-      <label>vertical beam size (mm)<input id="beam_v" type="number" value="0.5" step="0.1" min="0.01" max="20"></label>
+      <label>vertical beam size (mm)<input id="beam_v" type="number" value="0.15" step="0.1" min="0.01" max="20"></label>
       <label title="Fraction of beam INTENSITY polarized in the horizontal plane, I_h/(I_h+I_v). If your source quotes a degree of linear polarization P, enter (1+P)/2 — e.g. P=0.98 → 99.">polarization (% horiz. intensity)<input id="pol" type="number" value="98" step="0.5" min="50" max="100"></label>
     </div>
 
     <h2>Sample</h2>
     <label>specify components by<select id="comp_mode">
-      <option value="wt" selected>weight %</option>
-      <option value="molar">molarity — solution (mol/L)</option>
+      <option value="wt">weight %</option>
+      <option value="molar" selected>molarity — solution (mol/L)</option>
     </select></label>
     <div id="components">
-      <div class="comp-row"><input class="c-formula" value="Fe2O3" placeholder="formula"><input class="c-wt" type="number" value="5" min="0" step="any" title="wt %"><button class="linklike c-del" title="remove">×</button></div>
-      <div class="comp-row"><input class="c-formula" value="SiO2" placeholder="formula"><input class="c-wt" type="number" value="95" min="0" step="any" title="wt %"><button class="linklike c-del" title="remove">×</button></div>
+      <div class="comp-row"><input class="c-formula" value="K3Fe(CN)6" placeholder="formula"><input class="c-wt" type="number" value="0.001" min="0" step="any" title="mol/L"><button class="linklike c-del" title="remove">×</button></div>
     </div>
     <button id="add-comp" class="linklike">+ add component</button>
-    <label id="solvent-row" hidden>solvent (balance of solution)
+    <label id="solvent-row">solvent (balance of solution)
       <input id="solvent" type="text" value="H2O"></label>
     <div class="grid2">
-      <label>density (g/cm³)<input id="density" type="number" value="2.6" step="0.05" min="0.01"></label>
-      <label>thickness (µm)<input id="thickness" type="number" value="1000" step="10" min="0.1"></label>
+      <label>density (g/cm³)<input id="density" type="number" value="1.0" step="0.05" min="0.01"></label>
+      <label>thickness (µm)<input id="thickness" type="number" value="150" step="10" min="0.1"></label>
     </div>
     <label>beam ∠ to surface (°)<input id="alpha" type="number" value="45" step="1" min="2" max="90"></label>
 
     <h2>Detector</h2>
     <div class="grid2">
       <label>angle θ from beam (°)<input id="theta" type="number" value="90" step="1" min="10" max="170"></label>
-      <label>distance (mm)<input id="distance" type="number" value="50" step="5" min="5" max="1000"></label>
+      <label>distance (mm)<input id="distance" type="number" value="30" step="5" min="5" max="1000"></label>
     </div>
     <div class="grid2">
       <label>detector plane<select id="plane">
         <option value="horizontal" selected>horizontal (∥ polarization)</option>
         <option value="vertical">vertical (⊥ polarization)</option>
       </select></label>
-      <label>active ⌀ (mm)<input id="det_d" type="number" value="8" step="1" min="1" max="100"></label>
+      <label>active ⌀ (mm)<input id="det_d" type="number" value="9" step="1" min="1" max="100"></label>
     </div>
     <div class="grid2">
       <label>flight path medium<select id="medium">
@@ -64,8 +63,8 @@
       <label>FWHM @ Mn Kα (eV)<input id="fwhm" type="number" value="140" step="5" min="80" max="1000"></label>
     </div>
     <div class="grid2">
-      <label>Be window (µm)<input id="be_um" type="number" value="12.5" step="0.5" min="0"></label>
-      <label>Si thickness (µm)<input id="si_um" type="number" value="500" step="50" min="10"></label>
+      <label>Be window (µm)<input id="be_um" type="number" value="0" step="0.5" min="0"></label>
+      <label>Si thickness (µm)<input id="si_um" type="number" value="300" step="50" min="10"></label>
     </div>
 
     <h2>Spectrometer</h2>
