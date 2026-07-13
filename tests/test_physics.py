@@ -15,11 +15,21 @@ def sim(**kw):
     return simulate(SimInput(**kw))
 
 
+def single_scatter(res):
+    return sum(c["rate"] for c in res["channels"]
+               if c["kind"] in ("elastic", "compton"))
+
+
+def multi_scatter(res):
+    return sum(c["rate"] for c in res["channels"]
+               if c["kind"] == "multiscatter")
+
+
 def test_polarization_null_horizontal_vs_vertical():
-    # fully polarized beam: scatter at theta=90 in the horizontal plane is
-    # suppressed by orders of magnitude vs the vertical plane
-    h = sim(plane="horizontal", pol_percent=100)["totals"]["scatter"]
-    v = sim(plane="vertical", pol_percent=100)["totals"]["scatter"]
+    # fully polarized beam: SINGLE scatter at theta=90 in the horizontal
+    # plane is suppressed by orders of magnitude vs the vertical plane
+    h = single_scatter(sim(plane="horizontal", pol_percent=100))
+    v = single_scatter(sim(plane="vertical", pol_percent=100))
     assert v > 50 * h
     # fluorescence is isotropic: unchanged (same omega) to within a percent
     fh = sim(plane="horizontal")["totals"]["fluorescence"]
@@ -28,14 +38,26 @@ def test_polarization_null_horizontal_vs_vertical():
 
 
 def test_imperfect_polarization_floods_the_null():
-    # at the default 98%, the 2% vertical component dominates the scatter at
-    # the null: much more contamination than the ideal beam, roughly 2% of
-    # the vertical-plane (no-null) rate
-    ideal = sim(pol_percent=100)["totals"]["scatter"]
-    real = sim()["totals"]["scatter"]           # default 98%
-    vert = sim(plane="vertical", pol_percent=100)["totals"]["scatter"]
+    # at the default 98%, the 2% vertical component dominates the SINGLE
+    # scatter at the null: roughly 2% of the vertical-plane (no-null) rate
+    ideal = single_scatter(sim(pol_percent=100))
+    real = single_scatter(sim())                # default 98%
+    vert = single_scatter(sim(plane="vertical", pol_percent=100))
     assert real > 3 * ideal
     assert real == pytest.approx(ideal + 0.02 * (vert - ideal), rel=0.1)
+
+
+def test_double_scatter_fills_the_null():
+    # 2nd-order scatter is NOT polarization-suppressed: it must be a large
+    # fraction of the 90-degree background for a thick sample and vanish
+    # for a thin one (it scales ~ areal^2)
+    thick = sim()
+    assert multi_scatter(thick) > 0.2 * single_scatter(thick)
+    thin, thick_ms = multi_scatter(sim(thickness_um=20)), multi_scatter(thick)
+    assert thin < 0.15 * thick_ms
+    # quasi-isotropic: roughly plane-independent (unlike single scatter)
+    mv = multi_scatter(sim(plane="vertical"))
+    assert multi_scatter(thick) == pytest.approx(mv, rel=0.5)
 
 
 def test_backscatter_takeoff_angle_folds():
@@ -103,19 +125,26 @@ def test_distance_scaling_fluor_matches_naive_in_vacuum():
 
 
 def test_distance_scaling_scatter_falls_faster_at_null():
-    # fully polarized: backing off narrows the acceptance onto the null, so
-    # scatter drops much faster than 1/r^2 and the ratio improves a lot
-    s = distance_scale(ScaleInput(medium="vacuum", pol_percent=100))
+    # fully polarized single scatter: backing off narrows the acceptance
+    # onto the null, so it drops much faster than 1/r^2
+    s = distance_scale(ScaleInput(medium="vacuum", pol_percent=100,
+                                  scatter_kind="compton"))
     assert s["scatter_factor"] < 0.7 * s["naive_inverse_square"]
     assert s["ratio_change"] > 1.5
     # realistic 98% polarization: the flat 2% floor scales like 1/r^2, so
     # the effect is diluted but still directionally there
-    s98 = distance_scale(ScaleInput(medium="vacuum"))
+    s98 = distance_scale(ScaleInput(medium="vacuum", scatter_kind="compton"))
     assert s["scatter_factor"] < s98["scatter_factor"] \
         <= s98["naive_inverse_square"] * 1.001
     # in the vertical plane there is no null: scatter ~ 1/r^2 like fluor
-    sv = distance_scale(ScaleInput(medium="vacuum", plane="vertical"))
+    sv = distance_scale(ScaleInput(medium="vacuum", plane="vertical",
+                                   scatter_kind="compton"))
     assert sv["scatter_factor"] == pytest.approx(sv["fluor_factor"], rel=0.05)
+    # multiple-scatter-dominated peak (the default): quasi-isotropic, so it
+    # scales like the solid angle, i.e. like fluorescence (in vacuum)
+    sm = distance_scale(ScaleInput(medium="vacuum"))
+    assert sm["scatter_factor"] == pytest.approx(sm["fluor_factor"],
+                                                 rel=1e-3)
 
 
 def test_air_shifts_ratio_vs_vacuum():
@@ -165,9 +194,12 @@ def test_api_simulate_and_validation():
     body = ok.json()
     assert body["totals"]["fluorescence"] > 0
     assert len(body["spectrum"]["energy_kev"]) > 100
-    # calculation ingredients exposed per channel
+    # calculation ingredients exposed per channel (multiscatter is a depth x
+    # angle integral, so it carries no single cross section)
     for c in body["channels"]:
-        assert c["xs"] > 0 and c["areal_g_cm2"] > 0 and 0 < c["det_eff"] <= 1
+        assert 0 < c["det_eff"] <= 1
+        if c["kind"] != "multiscatter":
+            assert c["xs"] > 0 and c["areal_g_cm2"] > 0
 
     # molarity (solution) mode: 10 mM FeCl3 in water
     molar = client.post("/api/simulate", json={
@@ -201,7 +233,8 @@ def test_api_simulate_and_validation():
         "scatter_rate_r1": 1e5, "fluor_rate_r1": 1e6})
     assert scale.status_code == 200
     assert scale.json()["ratio_change"] > 0
-    # fully polarized beam: backing off must improve the ratio
+    # fully polarized single-scatter peak: backing off must improve the ratio
     ideal = client.post("/api/scale", json={
-        "scatter_rate_r1": 1e5, "fluor_rate_r1": 1e6, "pol_percent": 100})
+        "scatter_rate_r1": 1e5, "fluor_rate_r1": 1e6, "pol_percent": 100,
+        "scatter_kind": "compton"})
     assert ideal.json()["ratio_change"] > 1

@@ -11,6 +11,7 @@ import xraylib as xl
 from .fluorescence import fluorescence_lines, excited_edges
 from .geometry import acceptance, disc_solid_angle
 from .materials import parse_components, medium_transmission, element_symbol
+from .multiscatter import double_scatter
 from .scatter import scatter_rates
 
 RHO_BE, RHO_SI = 1.848, 2.329  # g/cm3
@@ -77,6 +78,9 @@ def simulate(inp: SimInput) -> dict:
     sc = scatter_rates(inp.flux, inp.energy, sample, acc, alpha, beta,
                        inp.theta_deg, inp.medium,
                        pol_frac=inp.pol_percent / 100.0)
+    ms = double_scatter(inp.flux, inp.energy, sample, alpha, inp.theta_deg,
+                        phi_deg, omega, dist_cm, inp.medium,
+                        inp.pol_percent / 100.0)
     lines = fluorescence_lines(inp.flux, inp.energy, sample, omega,
                                alpha, beta, dist_cm, inp.medium)
 
@@ -97,6 +101,20 @@ def simulate(inp: SimInput) -> dict:
         "xs": sc.compton_xs_mean, "xs_units": "cm2/g/sr",
         "areal_g_cm2": sc.compton_areal, "path_t": sc.compton_t,
         "det_eff": eff(sc.compton_energy),
+    }, {
+        # 2nd-order (double) scattering: the term that fills the 90-degree
+        # polarization null (Vincze 1993; Fernandez 1993; XMI-MSIM) —
+        # cross-section column not applicable (it is a depth x angle integral)
+        "kind": "multiscatter", "label": "2nd-order scatter (elastic band)",
+        "energy": inp.energy, "rate": ms.elastic_band * eff(inp.energy),
+        "xs": 0.0, "xs_units": "", "areal_g_cm2": 0.0, "path_t": 0.0,
+        "det_eff": eff(inp.energy),
+    }, {
+        "kind": "multiscatter", "label": "2nd-order scatter (Compton band)",
+        "energy": ms.compton_energy,
+        "rate": ms.compton_band * eff(ms.compton_energy),
+        "xs": 0.0, "xs_units": "", "areal_g_cm2": 0.0, "path_t": 0.0,
+        "det_eff": eff(ms.compton_energy),
     }] + [{
         "kind": "fluor", "label": f"{l.symbol} {l.label}",
         "symbol": l.symbol, "line": l.label,
@@ -108,21 +126,11 @@ def simulate(inp: SimInput) -> dict:
 
     fluor_total = sum(c["rate"] for c in channels if c["kind"] == "fluor")
     scatter_total = sum(c["rate"] for c in channels
-                        if c["kind"] in ("elastic", "compton"))
+                        if c["kind"] in ("elastic", "compton", "multiscatter"))
 
     spectrum = _spectrum(channels, inp)
     excited = {element_symbol(z): excited_edges(z, inp.energy)
                for z in sample.elements}
-
-    # first-collision (any-angle scatter) probability along the beam path:
-    # the model is single-scatter only, and multiply-scattered photons are
-    # NOT polarization-suppressed at the 90-degree null, so a large value
-    # here means the real 90-degree scatter will exceed the modeled one
-    mu_scatter = sum(w * (xl.CS_Rayl(z, inp.energy) + xl.CS_Compt(z, inp.energy))
-                     for z, w in sample.weight_fractions.items())
-    p_first = 1.0 - math.exp(-mu_scatter * sample.density *
-                             sample.thickness_cm /
-                             math.sin(math.radians(alpha)))
 
     return {
         "channels": channels,
@@ -153,7 +161,12 @@ def simulate(inp: SimInput) -> dict:
             "excited_edges": excited,
         },
         "spectrum": spectrum,
-        "notes": _notes(channels, fluor_total + scatter_total, inp, p_first),
+        "multiscatter": {
+            "p_first_collision": ms.p_first,
+            "approximations": ms.approximations,
+        },
+        "notes": _notes(channels, fluor_total + scatter_total, inp,
+                        ms.p_first),
     }
 
 
@@ -170,6 +183,9 @@ def _spectrum(channels: list[dict], inp: SimInput) -> dict:
             # crude Doppler broadening of the Compton band (Compton profile
             # of the sample electrons); dominates over detector resolution
             fwhm = math.hypot(fwhm, 0.035 * inp.energy)
+        elif c["kind"] == "multiscatter" and c["energy"] < inp.energy - 0.05:
+            # double-scatter Compton band spans a wide range of shifts
+            fwhm = math.hypot(fwhm, 0.06 * inp.energy)
         sig = fwhm / 2.3548
         y += c["rate"] * 0.01 * np.exp(-0.5 * ((e - c["energy"]) / sig) ** 2) \
             / (sig * math.sqrt(2 * math.pi))
@@ -179,14 +195,15 @@ def _spectrum(channels: list[dict], inp: SimInput) -> dict:
 
 def _notes(channels, total_rate, inp, p_first_scatter=0.0) -> list[str]:
     notes = []
-    if p_first_scatter > 0.02 and inp.plane == "horizontal" \
-            and abs(inp.theta_deg - 90) < 20:
+    if p_first_scatter > 0.02:
         notes.append(
-            f"Single-scatter model at a polarization-suppressed angle: "
-            f"{100*p_first_scatter:.0f}% of beam photons scatter somewhere "
-            "in this sample, and their SECOND scatter is not suppressed — "
-            "measured 90° scatter is typically several-fold to orders of "
-            "magnitude above this value for mm-thick low-Z samples.")
+            f"Multiple scattering: 2nd-order (double) scatter is computed "
+            f"deterministically (first-collision probability "
+            f"{100*p_first_scatter:.0f}%; Vincze et al. 1995, Fernández et "
+            "al. 1993, XMI-MSIM) — it is not polarization-suppressed and "
+            "rivals single scatter at the 90° null. 3rd+ orders (roughly "
+            "another factor of the collision probability) are not included; "
+            "expect ~10–20% agreement with full multiple-scatter MC.")
     if total_rate > 5e5:
         notes.append(
             f"Total input rate {total_rate:.3g} cps: a single SDD will "

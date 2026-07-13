@@ -57,6 +57,33 @@ local FastAPI app.
 - Self-absorption in fluorescence XAS: Booth & Bridges, *Phys. Scr.* **T115**,
   202 (2005); Tröger et al., *PRB* **46**, 3283 (1992).
 
+**Multiple (double) scattering — the 90° background term**
+- Vincze, Janssens, Adams, Rivers & Jones, "A general Monte Carlo
+  simulation of energy-dispersive X-ray fluorescence spectrometers —
+  II. Polarized monochromatic radiation, homogeneous samples,"
+  *Spectrochim. Acta B* **50**, 127–147 (1995), DOI
+  10.1016/0584-8547(94)00124-E — polarized MC validated at a synchrotron:
+  single scattering alone does not reproduce the measured scatter; the
+  residual 90° in-plane background is dominated by multiple scatter.
+- Fernández, "XRF intensity in the frame of the transport theory,"
+  *X-Ray Spectrom.* **18**, 271–279 (1989) — the order-by-order (Neumann
+  series) deterministic transport expansion our 2nd-order term truncates.
+- Fernández, Hubbell, Hanson & Spencer, "Polarization effects on multiple
+  scattering gamma transport," *Radiat. Phys. Chem.* **41**, 579–630
+  (1993), DOI 10.1016/0969-806X(93)90317-N — Stokes-parameter transport;
+  basis for dropping polarization correlation after the first scatter
+  (Compton depolarizes strongly; Rayleigh–Rayleigh chains retain some
+  correlation → our estimate mildly over-counts that small channel).
+- Fernández & Scot, "Deterministic and Monte Carlo codes for multiple
+  scattering photon transport," *Appl. Radiat. Isot.* **70**, 550–555
+  (2012), DOI 10.1016/j.apradiso.2011.11.046 — deterministic 2nd-order
+  estimates as an established, MC-validated technique (~10–20% agreement).
+- Dzubay, Jarrett & Jaklevic, *Nucl. Instrum. Methods* **115**, 297 (1974)
+  — the original 90°/polarization-plane background-suppression principle.
+- Schoonjans et al. (2012), XMI-MSIM Part 5 (above) — the full
+  multiple-interaction, polarization-tracking benchmark to spot-check
+  against.
+
 **Johann spectrometer**
 - Sokaras, Weng, Nordlund, Alonso-Mori, Velikov, Wenger, Garachtchenko,
   George, Borzenets, Johnson, Rabedeau & Bergmann, *Rev. Sci. Instrum.*

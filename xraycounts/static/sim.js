@@ -100,7 +100,8 @@
     }
     warn.hidden = true;
     $("spec-totals").innerHTML =
-      stat(sp.bragg_deg.toFixed(2) + "°", "Bragg angle " + sp.cut) +
+      stat(sp.bragg_deg.toFixed(2) + "°",
+           "Bragg angle " + sp.cut + (sp.auto ? " (auto)" : "")) +
       stat(fmt(sp.rate_on_crystals) + "cps", "on the 7 crystals", "var(--fluor)") +
       stat(fmt(sp.rate_detector) + "cps",
            "at detector (ε = " + sp.efficiency + ")", "var(--accent)") +
@@ -280,13 +281,17 @@
     const topFluor = lastResult.channels.find((c) => c.kind === "fluor");
     const compton = lastResult.channels.find((c) => c.kind === "compton");
     const elastic = lastResult.channels.find((c) => c.kind === "elastic");
+    const multi = lastResult.channels.filter((c) => c.kind === "multiscatter")
+      .reduce((s, c) => s + c.rate, 0);
     $("sc_s1").value = lastResult.totals.scatter.toPrecision(4);
     $("sc_f1").value = lastResult.totals.fluorescence.toPrecision(4);
     $("sc_r1").value = lastInputs.distance_mm;
     $("sc_e0").value = lastInputs.energy;
     if (topFluor) $("sc_ef").value = topFluor.energy.toFixed(2);
-    $("sc_kind").value = (compton && elastic && elastic.rate > compton.rate)
-      ? "elastic" : "compton";
+    const single = (compton ? compton.rate : 0) + (elastic ? elastic.rate : 0);
+    $("sc_kind").value = multi > single ? "multiple"
+      : (compton && elastic && elastic.rate > compton.rate)
+        ? "elastic" : "compton";
     $("sc_theta").value = lastInputs.theta_deg;
     $("sc_plane").value = lastInputs.plane;
     $("sc_detd").value = lastInputs.det_diameter_mm;

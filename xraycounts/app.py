@@ -29,7 +29,7 @@ class Component(BaseModel):
 
 
 class SpectrometerRequest(BaseModel):
-    cut: str = "Ge(440)"
+    cut: str = "auto"
     element: str = "Fe"
     line: str = "Ka1"
     efficiency: float = Field(0.1, gt=0, le=1)
@@ -66,7 +66,8 @@ class ScaleRequest(BaseModel):
     r2_mm: float = Field(150.0, ge=5, le=1000)
     energy: float = Field(10.0, gt=1.0, le=100.0)
     fluor_energy: float = Field(6.4, gt=0.5, le=100.0)
-    scatter_kind: str = Field("compton", pattern="^(elastic|compton)$")
+    scatter_kind: str = Field("multiple",
+                              pattern="^(elastic|compton|multiple)$")
     theta_deg: float = Field(90.0, ge=10, le=170)
     plane: str = Field("horizontal", pattern="^(horizontal|vertical)$")
     det_diameter_mm: float = Field(8.0, gt=0, le=100)

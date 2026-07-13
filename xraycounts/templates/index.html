@@ -75,6 +75,7 @@
       <div class="grid2">
         <label>emission line<select id="spec_line"></select></label>
         <label>crystal cut<select id="spec_cut">
+          <option value="auto" selected>auto — best θB for line</option>
           <option>Si(111)</option><option>Si(220)</option><option>Si(311)</option>
           <option>Si(400)</option><option>Si(331)</option><option>Si(422)</option>
           <option>Si(333)</option><option>Si(440)</option><option>Si(531)</option>
@@ -82,7 +83,7 @@
           <option>Si(551)</option><option>Si(553)</option>
           <option>Ge(111)</option><option>Ge(220)</option><option>Ge(311)</option>
           <option>Ge(400)</option><option>Ge(331)</option><option>Ge(422)</option>
-          <option>Ge(333)</option><option selected>Ge(440)</option><option>Ge(531)</option>
+          <option>Ge(333)</option><option>Ge(440)</option><option>Ge(531)</option>
           <option>Ge(620)</option><option>Ge(533)</option><option>Ge(444)</option>
           <option>Ge(551)</option><option>Ge(553)</option>
         </select></label>
@@ -145,7 +146,7 @@
     <label>r₂ (mm)<input id="sc_r2" type="number" value="150" min="5" max="1000"></label>
     <label>beam energy (keV)<input id="sc_e0" type="number" value="10.0" step="0.1"></label>
     <label>fluor. line energy (keV)<input id="sc_ef" type="number" value="6.4" step="0.1"></label>
-    <label>scatter peak is<select id="sc_kind"><option value="compton" selected>Compton</option><option value="elastic">elastic</option></select></label>
+    <label>scatter peak is<select id="sc_kind"><option value="multiple" selected>multiple-scatter dominated</option><option value="compton">Compton (single)</option><option value="elastic">elastic (single)</option></select></label>
     <label>detector plane<select id="sc_plane"><option value="horizontal" selected>horizontal</option><option value="vertical">vertical</option></select></label>
     <label>θ (°)<input id="sc_theta" type="number" value="90" min="10" max="170"></label>
     <label>detector ⌀ (mm)<input id="sc_detd" type="number" value="8" min="1" max="100"></label>
@@ -170,6 +171,13 @@
         I<sub>h</sub>/(I<sub>h</sub>+I<sub>v</sub>), default 98% (2% vertical). If your source quotes a
         <em>degree of linear polarization</em> P, enter (1+P)/2. The vertical remainder is what floods the
         90° null and usually dominates measured scatter there — the null scatter scales directly with it.</li>
+    <li><strong>Multiple scattering</strong>: the 2nd term of the transport-equation Neumann series is computed
+        deterministically — first collision along the attenuated beam path (polarized kernels), angular
+        quadrature over first-scatter directions, escape-chord collision probability, unpolarized second
+        scatter into the detector (depolarization approximation). This is the term that fills the 90°
+        polarization null. Refs: Vincze et al., <em>Spectrochim. Acta B</em> 50, 127 (1995); Fernández et al.,
+        <em>Radiat. Phys. Chem.</em> 41, 579 (1993); Fernández &amp; Scot, <em>Appl. Radiat. Isot.</em> 70, 550 (2012);
+        XMI-MSIM (Schoonjans et al. 2012). 3rd+ orders omitted; expect ~10–20% vs full MC.</li>
     <li><strong>Fluorescence</strong>: xraylib Kissel fluorescence-production cross sections with cascade
         (Krause yields, Scofield rates), isotropic Ω/4π, primary excitation only. Slab self-absorption per
         Sherman (1955) with the chosen incident/takeoff angles.</li>

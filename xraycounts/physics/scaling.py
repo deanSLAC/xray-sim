@@ -40,7 +40,8 @@ class ScaleInput:
     r2_mm: float = 150.0
     energy: float = 10.0               # incident beam energy, keV
     fluor_energy: float = 6.4          # analyte line energy, keV
-    scatter_kind: str = "compton"      # what dominates the scatter peak
+    scatter_kind: str = "multiple"     # what dominates the scatter peak:
+                                       # multiple | compton | elastic
     theta_deg: float = 90.0
     plane: str = "horizontal"
     det_diameter_mm: float = 8.0
@@ -52,7 +53,12 @@ class ScaleInput:
 def _polarization_weight(kind: str, energy: float, acc,
                          pol_frac: float) -> float:
     """Acceptance integral of the scatter kernel (arb. norm), for a beam
-    with pol_frac of its intensity polarized along x and the rest along y."""
+    with pol_frac of its intensity polarized along x and the rest along y.
+    kind "multiple": doubly-scattered photons are emitted quasi-
+    isotropically, so the kernel is flat — the factor reduces to the
+    geometric solid angle (same scaling as fluorescence)."""
+    if kind == "multiple":
+        return acc.omega_total
     fn = (lambda t, p: xl.DCSP_Thoms(t, p)) if kind == "elastic" \
         else (lambda t, p: xl.DCSP_KN(energy, t, p))
     half_pi = math.pi / 2

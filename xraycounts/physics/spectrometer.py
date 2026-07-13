@@ -40,7 +40,8 @@ LABEL_TO_MACRO = {label: macro for macro, label in LINES}
 
 @dataclass
 class SpecInput:
-    cut: str = "Ge(440)"               # e.g. "Si(444)"
+    cut: str = "auto"                  # "auto" = best in-range thetaB, or
+                                       # an explicit cut like "Si(444)"
     element: str = "Fe"
     line: str = "Ka1"                  # Siegbahn label from LINES
     efficiency: float = 0.1            # fraction of on-crystal counts detected
@@ -142,9 +143,24 @@ def compute(sim, spec: SpecInput) -> dict:
     w = sample.weight_fractions[z]
     rate_4pi = sim.flux * w * xs * sa
 
-    mat, hkl = parse_cut(spec.cut)
+    # crystal choice: "auto" tracks the emission line (highest in-range
+    # Bragg angle = closest to backscattering = best energy resolution)
+    auto = spec.cut.strip().lower() == "auto"
+    cut = spec.cut
+    if auto:
+        in_range = cuts_in_range(e_line)
+        if not in_range:
+            return {"error": f"no Si/Ge cut reaches {spec.element} "
+                             f"{spec.line} ({e_line:.3f} keV) within "
+                             f"{BRAGG_MIN:g}-{BRAGG_MAX:g} deg",
+                    "auto": True, "element": spec.element, "line": spec.line,
+                    "line_energy_kev": e_line}
+        cut = in_range[0]["cut"]
+
+    mat, hkl = parse_cut(cut)
     result = {
-        "cut": spec.cut, "element": spec.element, "line": spec.line,
+        "cut": cut, "auto": auto,
+        "element": spec.element, "line": spec.line,
         "line_energy_kev": e_line, "rate_4pi": rate_4pi,
         "allowed": allowed_reflection(hkl),
         "scattering_angles_deg": scattering_angles_deg(),
