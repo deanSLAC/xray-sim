@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xray-counts — beamline scatter &amp; fluorescence simulator</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <div class="brand">XRAY-COUNTS <span>· hard X-ray undulator beamline scatter &amp; fluorescence simulator</span></div>
+  <nav><a href="#scaling">distance scaling</a> <a href="#about">about</a></nav>
+</header>
+<main>
+
+<div class="layout">
+  <aside class="panel inputs">
+    <h2>Beam</h2>
+    <div class="grid2">
+      <label>flux on sample (ph/s)<input id="flux" type="text" value="1e12"></label>
+      <label>energy (keV)<input id="energy" type="number" value="10.0" step="0.1" min="1.5" max="100"></label>
+    </div>
+    <div class="grid2">
+      <label>vertical beam size (mm)<input id="beam_v" type="number" value="0.5" step="0.1" min="0.01" max="20"></label>
+      <label title="Fraction of beam INTENSITY polarized in the horizontal plane, I_h/(I_h+I_v). If your source quotes a degree of linear polarization P, enter (1+P)/2 — e.g. P=0.98 → 99.">polarization (% horiz. intensity)<input id="pol" type="number" value="98" step="0.5" min="50" max="100"></label>
+    </div>
+
+    <h2>Sample</h2>
+    <label>specify components by<select id="comp_mode">
+      <option value="wt" selected>weight %</option>
+      <option value="molar">molarity — solution (mol/L)</option>
+    </select></label>
+    <div id="components">
+      <div class="comp-row"><input class="c-formula" value="Fe2O3" placeholder="formula"><input class="c-wt" type="number" value="5" min="0" step="any" title="wt %"><button class="linklike c-del" title="remove">×</button></div>
+      <div class="comp-row"><input class="c-formula" value="SiO2" placeholder="formula"><input class="c-wt" type="number" value="95" min="0" step="any" title="wt %"><button class="linklike c-del" title="remove">×</button></div>
+    </div>
+    <button id="add-comp" class="linklike">+ add component</button>
+    <label id="solvent-row" hidden>solvent (balance of solution)
+      <input id="solvent" type="text" value="H2O"></label>
+    <div class="grid2">
+      <label>density (g/cm³)<input id="density" type="number" value="2.6" step="0.05" min="0.01"></label>
+      <label>thickness (µm)<input id="thickness" type="number" value="1000" step="10" min="0.1"></label>
+    </div>
+    <label>beam ∠ to surface (°)<input id="alpha" type="number" value="45" step="1" min="2" max="90"></label>
+
+    <h2>Detector</h2>
+    <div class="grid2">
+      <label>angle θ from beam (°)<input id="theta" type="number" value="90" step="1" min="10" max="170"></label>
+      <label>distance (mm)<input id="distance" type="number" value="50" step="5" min="5" max="1000"></label>
+    </div>
+    <div class="grid2">
+      <label>detector plane<select id="plane">
+        <option value="horizontal" selected>horizontal (∥ polarization)</option>
+        <option value="vertical">vertical (⊥ polarization)</option>
+      </select></label>
+      <label>active ⌀ (mm)<input id="det_d" type="number" value="8" step="1" min="1" max="100"></label>
+    </div>
+    <div class="grid2">
+      <label>flight path medium<select id="medium">
+        <option value="air" selected>air</option>
+        <option value="helium">helium</option>
+        <option value="vacuum">vacuum</option>
+      </select></label>
+      <label>FWHM @ Mn Kα (eV)<input id="fwhm" type="number" value="140" step="5" min="80" max="1000"></label>
+    </div>
+    <div class="grid2">
+      <label>Be window (µm)<input id="be_um" type="number" value="12.5" step="0.5" min="0"></label>
+      <label>Si thickness (µm)<input id="si_um" type="number" value="500" step="50" min="10"></label>
+    </div>
+
+    <h2>Spectrometer</h2>
+    <label class="checkbox"><input type="checkbox" id="spec_on">
+      7-crystal Johann (R&nbsp;=&nbsp;1&nbsp;m)</label>
+    <div id="spec-inputs" hidden>
+      <div class="grid2">
+        <label>emission line<select id="spec_line"></select></label>
+        <label>crystal cut<select id="spec_cut">
+          <option>Si(111)</option><option>Si(220)</option><option>Si(311)</option>
+          <option>Si(400)</option><option>Si(331)</option><option>Si(422)</option>
+          <option>Si(333)</option><option>Si(440)</option><option>Si(531)</option>
+          <option>Si(620)</option><option>Si(533)</option><option>Si(444)</option>
+          <option>Si(551)</option><option>Si(553)</option>
+          <option>Ge(111)</option><option>Ge(220)</option><option>Ge(311)</option>
+          <option>Ge(400)</option><option>Ge(331)</option><option>Ge(422)</option>
+          <option>Ge(333)</option><option selected>Ge(440)</option><option>Ge(531)</option>
+          <option>Ge(620)</option><option>Ge(533)</option><option>Ge(444)</option>
+          <option>Ge(551)</option><option>Ge(553)</option>
+        </select></label>
+      </div>
+      <div class="grid2">
+        <label title="Fraction of the photons geometrically hitting the crystals that end up counted at the detector: crystal reflectivity x bandwidth overlap with the line x windows. ~0.1 reproduces the SSRL throughput benchmark.">efficiency fraction<input id="spec_eff" type="number" value="0.1" step="0.01" min="0.001" max="1"></label>
+        <label>flight path<select id="spec_medium">
+          <option value="helium" selected>helium (bag)</option>
+          <option value="air">air</option><option value="vacuum">vacuum</option>
+        </select></label>
+      </div>
+    </div>
+    <div id="sim-error" class="error" hidden></div>
+  </aside>
+
+  <section class="results">
+    <div class="panel">
+      <div class="panel-head"><h2>Beamline schematic <span class="muted" id="view-label">— top view (horizontal plane)</span></h2>
+        <span class="muted">drag the detector to change θ and r</span></div>
+      <svg id="schematic" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Detector spectrum</h2>
+        <label class="checkbox"><input type="checkbox" id="logy" checked> log y</label></div>
+      <div id="spectrum" style="height:320px"></div>
+    </div>
+    <div class="panel" id="spec-panel" hidden>
+      <h2>Spectrometer — counts for the selected emission</h2>
+      <div class="totals" id="spec-totals"></div>
+      <div id="spec-detail" class="muted"></div>
+      <div id="spec-warn" class="error" hidden></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Channels</h2>
+        <label class="checkbox"><input type="checkbox" id="showxs"> calculation details</label></div>
+      <div class="totals" id="totals"></div>
+      <table class="listing" id="channels"><thead id="channels-head"></thead><tbody></tbody></table>
+      <p class="muted" id="xs-caption" hidden>
+        rate = Φ · σ · ρt<sub>eff</sub> · Ω-term · T<sub>path</sub> · ε<sub>det</sub> —
+        scatter: σ is the acceptance-averaged polarized dσ/dΩ (cm²/g/sr, ×∫dΩ);
+        fluorescence: σ = w·σ<sub>line</sub> is the Kissel production cross section × weight
+        fraction (cm²/g, ×Ω/4π). ρt<sub>eff</sub> is the Sherman self-absorption effective
+        areal density; sample μ(E₀) = <span id="mu-e0"></span> cm²/g.
+      </p>
+      <ul class="notes" id="notes"></ul>
+    </div>
+  </section>
+</div>
+
+<div class="panel" id="scaling">
+  <h2>Distance scaling — grounded extrapolation from a measurement</h2>
+  <p class="muted">You measured a scatter peak and a fluorescence peak at distance r₁; predict both at r₂ without
+     knowing the sample. Fluorescence is isotropic → exact disc solid angle. Scatter near the 90° polarization null
+     is set by the angular acceptance → it changes <em>faster</em> than 1/r². Both pick up the medium transmission
+     at their own energy.</p>
+  <div class="scale-grid">
+    <label>scatter rate @ r₁ (cps)<input id="sc_s1" type="text" value="5.8e4"></label>
+    <label>fluorescence rate @ r₁ (cps)<input id="sc_f1" type="text" value="2.9e7"></label>
+    <label>r₁ (mm)<input id="sc_r1" type="number" value="50" min="5" max="1000"></label>
+    <label>r₂ (mm)<input id="sc_r2" type="number" value="150" min="5" max="1000"></label>
+    <label>beam energy (keV)<input id="sc_e0" type="number" value="10.0" step="0.1"></label>
+    <label>fluor. line energy (keV)<input id="sc_ef" type="number" value="6.4" step="0.1"></label>
+    <label>scatter peak is<select id="sc_kind"><option value="compton" selected>Compton</option><option value="elastic">elastic</option></select></label>
+    <label>detector plane<select id="sc_plane"><option value="horizontal" selected>horizontal</option><option value="vertical">vertical</option></select></label>
+    <label>θ (°)<input id="sc_theta" type="number" value="90" min="10" max="170"></label>
+    <label>detector ⌀ (mm)<input id="sc_detd" type="number" value="8" min="1" max="100"></label>
+    <label>footprint (mm)<input id="sc_fp" type="number" value="1" min="0" max="50" step="0.5"></label>
+    <label>medium<select id="sc_medium"><option value="air" selected>air</option><option value="helium">helium</option><option value="vacuum">vacuum</option></select></label>
+    <label>polarization (% horiz.)<input id="sc_pol" type="number" value="98" step="0.5" min="50" max="100"></label>
+  </div>
+  <div class="scale-actions">
+    <button class="button" id="sc_go">Predict at r₂</button>
+    <button class="button secondary" id="sc_fill">Fill from simulation above</button>
+  </div>
+  <div id="sc_out" hidden></div>
+</div>
+
+<div class="panel" id="about">
+  <h2>Model &amp; assumptions</h2>
+  <ul class="notes">
+    <li><strong>Scatter</strong>: xraylib polarized differential cross sections (DCSP_Rayl / DCSP_Compt — Hubbell 1975
+        form factors &amp; incoherent scattering functions on polarized Thomson / Klein–Nishina kernels), numerically
+        integrated over the detector disc × beam-footprint angular acceptance. Partial polarization is an
+        incoherent horizontal/vertical mix; the input is the horizontal <em>intensity fraction</em>
+        I<sub>h</sub>/(I<sub>h</sub>+I<sub>v</sub>), default 98% (2% vertical). If your source quotes a
+        <em>degree of linear polarization</em> P, enter (1+P)/2. The vertical remainder is what floods the
+        90° null and usually dominates measured scatter there — the null scatter scales directly with it.</li>
+    <li><strong>Fluorescence</strong>: xraylib Kissel fluorescence-production cross sections with cascade
+        (Krause yields, Scofield rates), isotropic Ω/4π, primary excitation only. Slab self-absorption per
+        Sherman (1955) with the chosen incident/takeoff angles.</li>
+    <li><strong>Detector</strong>: Be window transmission × Si photoabsorption; Gaussian response with a
+        noise ⊕ Fano resolution model. No escape peaks, pile-up, or dead time (a warning appears at high rates).</li>
+    <li><strong>Primary composition factors</strong> (the required inputs): analyte concentration and Z (which edges
+        are excited, fluorescence yield rises steeply with Z); matrix mean-Z and density (μ sets self-absorption and
+        scatter power); thickness vs. attenuation length; geometry angles (self-absorption χ = μ_in/sinα + μ_out/sinβ).</li>
+    <li>See <code>REFERENCES.md</code> for the full citation list and the survey of existing tools
+        (PyMca/fisx, XMI-MSIM, xraydb) this was checked against.</li>
+  </ul>
+</div>
+
+</main>
+<footer>xray-counts · local simulator · physics: xraylib 4.x</footer>
+<script src="/static/plotly.min.js"></script>
+<script src="/static/schematic.js"></script>
+<script src="/static/sim.js"></script>
+</body>
+</html>
